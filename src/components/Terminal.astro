@@ -122,6 +122,16 @@
             './links.sh': 'links',
             'cat yotei.conf': 'yotei',
         };
+        const hiddenFiles = ['cat .secrets'];
+        const secrets = "1. IDDQD\n2. klapaucius\n3. X-X!V''Q";
+        const gitLog: [string, string, string][] = [
+            ['f00d42a', '2026', 'feat: ship spoti, psnote and claude-ship on the side'],
+            ['c0ffee1', '2023', 'feat: join Axoma (formerly SMT Code) to work on PlaybookUX'],
+            ['b4d5eed', '2021', 'feat: move to Magazord and rebuild features in React'],
+            ['dec0de5', '2021', 'feat: land my first front-end job at Rota Seguros'],
+            ['5ca1ab1', '2021', 'refactor: trade spreadsheets for JavaScript'],
+            ['ba1a5ce', '2014', 'init: start a bachelor in accounting'],
+        ];
         const sections: Record<string, Entry[]> = { experience, education, projects };
         const commands = [...Object.keys(replies), ...Object.keys(linkReplies), ...Object.keys(sections), 'neofetch', 'date', 'copy email', ...Object.keys(sites).map(site => `open ${site}`), 'history', 'clear', 'theme', ...Object.keys(themes).map(theme => `theme ${theme}`)];
 
@@ -244,7 +254,7 @@
 
         const themeColor = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-        function rain() {
+        function matrixRain() {
             playOverlay((width, height) => {
                 const size = 16;
                 const trail = 14;
@@ -271,6 +281,39 @@
                             context.fillText(glyphs[(index * 31 + row * 17) % glyphs.length] ?? '', index * size, row * size);
                         }
                     });
+                };
+            });
+        }
+
+        function rain() {
+            playOverlay((width, height) => {
+                const colors = ['--purple', '--cyan'].map(themeColor);
+                const wind = 1.2;
+                const drops = Array.from({ length: Math.min(260, Math.round(width / 5)) }, () => ({
+                    x: Math.random() * (width + 100),
+                    y: -Math.random() * height,
+                    length: 10 + Math.random() * 14,
+                    speed: 9 + Math.random() * 7,
+                    color: colors[Math.floor(Math.random() * colors.length)] ?? '',
+                }));
+                return (context, opacity) => {
+                    context.lineWidth = 1.2;
+                    context.lineCap = 'round';
+                    for (const drop of drops) {
+                        drop.y += drop.speed;
+                        drop.x -= wind;
+                        if (drop.y > height + drop.length) {
+                            drop.y = -drop.length;
+                            drop.x = Math.random() * (width + 100);
+                        }
+                        const slant = (wind / drop.speed) * drop.length;
+                        context.globalAlpha = opacity * (0.35 + drop.length / 48);
+                        context.strokeStyle = drop.color;
+                        context.beginPath();
+                        context.moveTo(drop.x, drop.y);
+                        context.lineTo(drop.x + slant, drop.y - drop.length);
+                        context.stroke();
+                    }
                 };
             });
         }
@@ -493,9 +536,9 @@
             }
             const reply = document.createElement('p');
             const [name, variant, ...extra] = command.split(/\s+/);
-            if (command === 'ls') {
+            if (name === 'ls' && (!variant || (['-a', '-la', '-al'].includes(variant) && extra.length === 0))) {
                 reply.className = 'file-list';
-                for (const fileCommand of Object.keys(fileCommands)) {
+                for (const fileCommand of [...(variant ? hiddenFiles : []), ...Object.keys(fileCommands)]) {
                     const filename = fileCommand.replace(/^(cat |\.\/)/, '');
                     const button = document.createElement('button');
                     button.type = 'button';
@@ -519,6 +562,27 @@
             } else if (command === KONAMI.toLowerCase()) {
                 entry.append(mountain());
                 reply.textContent = 'Cheat code accepted. You reached the summit.';
+            } else if (command === 'cat .secrets') {
+                reply.textContent = secrets;
+            } else if (command === 'git log' || command === 'git log --oneline') {
+                gitLog.forEach(([hash, year, message], index) => {
+                    const hashText = document.createElement('span');
+                    hashText.className = 'commit-hash';
+                    hashText.textContent = hash;
+                    reply.append(hashText, `  ${year}  `);
+                    if (index === 0) {
+                        const head = document.createElement('span');
+                        head.className = 'commit-head';
+                        head.textContent = '(HEAD -> main) ';
+                        reply.append(head);
+                    }
+                    reply.append(`${message}\n`);
+                });
+            } else if (command === 'exit' || command === 'logout') {
+                reply.textContent = 'logout\nYou can check out any time you like, but you can never leave.';
+                if (!reducedMotion()) {
+                    terminal?.animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: 1400, easing: 'ease-in-out' });
+                }
             } else if (command === 'neofetch') {
                 entry.append(neofetch());
             } else if (name === 'npm' && (variant === 'install' || variant === 'i')) {
@@ -541,6 +605,13 @@
                     reply.textContent = 'Follow the white rabbit. (The rain is off: reduced motion is on.)';
                 } else {
                     reply.textContent = 'Follow the white rabbit.';
+                    matrixRain();
+                }
+            } else if (command === 'rain') {
+                if (reducedMotion()) {
+                    reply.textContent = 'It’s raining on Yōtei. (The rain is off: reduced motion is on.)';
+                } else {
+                    reply.textContent = 'It’s raining on Yōtei.';
                     rain();
                 }
             } else if (command === 'snow') {
@@ -723,6 +794,8 @@
     .output :global(.entries.spaced > * + *) { margin-top: 1em; }
     .output :global(.note) { padding-left: 4ch; text-indent: -2ch; }
     .output :global(.echo) { color: var(--purple); margin-bottom: 0.5rem; }
+    .output :global(.commit-hash) { color: var(--pink); }
+    .output :global(.commit-head) { color: var(--cyan); }
     .output :global(.mountain) { max-width: 100%; overflow-x: auto; margin: 0; font: inherit; line-height: 1.3; white-space: pre; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
     .output :global(.neofetch) { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 3ch; }
     .output :global(.neofetch .key) { color: var(--cyan); }
